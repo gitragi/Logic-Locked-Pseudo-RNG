@@ -32,6 +32,7 @@ async def test_project(dut):
 
     await ClockCycles(dut.clk, 10)
     dut.rst_n.value = 1
+    await ClockCycles(dut.clk, 2)
 
     # CASE 1: Correct key
     dut._log.info("CASE 1: Correct key")
@@ -45,12 +46,10 @@ async def test_project(dut):
         await ClockCycles(dut.clk, 1)
 
         generated = int(dut.uio_out.value) & 0x1F
+        seg = int(dut.uo_out.value) & 0x7F
 
         dut._log.info(
-            f"Correct key sample {i}: "
-            f"lfsr={int(dut.user_project.lfsr.value)} "
-            f"sampled={int(dut.user_project.sampled.value)} "
-            f"generated={generated}"
+            f"Correct key sample {i}: generated={generated}, seg=0b{seg:07b}"
         )
 
         assert 0 <= generated <= 20
@@ -62,19 +61,18 @@ async def test_project(dut):
 
     observed = []
 
-    for i in range(10):
+    for i in range(12):
         await ClockCycles(dut.clk, 2)
         await pulse_sample(dut)
         await ClockCycles(dut.clk, 1)
 
         generated = int(dut.uio_out.value) & 0x1F
+        seg = int(dut.uo_out.value) & 0x7F
+
         observed.append(generated)
 
         dut._log.info(
-            f"Wrong key sample {i}: "
-            f"lfsr={int(dut.user_project.lfsr.value)} "
-            f"sampled={int(dut.user_project.sampled.value)} "
-            f"generated={generated}"
+            f"Wrong key sample {i}: generated={generated}, seg=0b{seg:07b}"
         )
 
     assert observed[-1] == 0
@@ -85,6 +83,7 @@ async def test_project(dut):
     dut.rst_n.value = 0
     await ClockCycles(dut.clk, 5)
     dut.rst_n.value = 1
+    await ClockCycles(dut.clk, 2)
 
     dut.uio_in.value = (2 << 5)   # correct key again
     dut.ui_in.value = 9
@@ -94,12 +93,10 @@ async def test_project(dut):
     await ClockCycles(dut.clk, 1)
 
     generated = int(dut.uio_out.value) & 0x1F
+    seg = int(dut.uo_out.value) & 0x7F
 
     dut._log.info(
-        f"Recovered: "
-        f"lfsr={int(dut.user_project.lfsr.value)} "
-        f"sampled={int(dut.user_project.sampled.value)} "
-        f"generated={generated}"
+        f"Recovered: generated={generated}, seg=0b{seg:07b}"
     )
 
     assert 0 <= generated <= 9
