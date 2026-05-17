@@ -8,9 +8,7 @@
 
 This project implements a 5-bit pseudo-random number generator using a Linear Feedback Shift Register (LFSR). The design supports user-controlled sampling, configurable upper-bound for the generated number, and a simple logic-locking mechanism using a 2-bit key.
 
-The generated random number is:
-- a 5-bit output value
-- and the rightmost decimal digit is shown on a 7-segment display
+The generated random number is a 5-bit output valu and the rightmost decimal digit is shown on a 7-segment display.
 
 When the incorrect key is applied, the LFSR feedback path is poisoned and the internal state eventually drains to zero.
 
@@ -45,19 +43,23 @@ LFSR -> Sample Register -> Modulo Range Limiter -> RNG Output
 ### LFSR Core
 
 The random number generator is based on a 5-bit Linear Feedback Shift Register (LFSR).
+For a 5-bit LFSR, the standard maximal-length tap configuration uses taps at positions 5 and 3, corresponding to the primitive polynomial:
 
+```text
+x^5 + x^3 + 1
+```
 The feedback bit is generated using XOR taps:
 
 ```verilog
 feedback = lfsr[4] ^ lfsr[2];
 ```
-
+Bits 4 and 2 are the corresponding taps.
 The LFSR updates every clock cycle using:
 
 ```verilog
 lfsr <= {lfsr[3:0], feedback};
 ```
-
+The bits are shifted one place to the left at each iteration, and the feedback bit becomes the least significant bit.
 This produces a pseudo-random sequence of states.
 
 ---
@@ -115,42 +117,6 @@ This causes the RNG output to collapse to zero.
 The last decimal digit of the generated number is displayed on a single active-high 7-segment display.
 
 The decoder converts values 0–9 into segment bitmaps.
-
----
-
-## Pin Mapping
-
-### Inputs
-
-| Pin | Name | Description |
-|---|---|---|
-| `ui[0]` | `MAX_0` | Maximum value bit 0 |
-| `ui[1]` | `MAX_1` | Maximum value bit 1 |
-| `ui[2]` | `MAX_2` | Maximum value bit 2 |
-| `ui[3]` | `MAX_3` | Maximum value bit 3 |
-| `ui[4]` | `MAX_4` | Maximum value bit 4 |
-| `uio[5]` | `KEY_0` | Logic-lock key bit 0 |
-| `uio[6]` | `KEY_1` | Logic-lock key bit 1 |
-| `uio[7]` | `SAMPLE` | Capture current RNG state |
-
----
-
-### Outputs
-
-| Pin | Name | Description |
-|---|---|---|
-| `uio[0]` | `RNG_0` | Generated number bit 0 |
-| `uio[1]` | `RNG_1` | Generated number bit 1 |
-| `uio[2]` | `RNG_2` | Generated number bit 2 |
-| `uio[3]` | `RNG_3` | Generated number bit 3 |
-| `uio[4]` | `RNG_4` | Generated number bit 4 |
-| `uo[0]` | `SEG_A` | 7-segment segment A |
-| `uo[1]` | `SEG_B` | 7-segment segment B |
-| `uo[2]` | `SEG_C` | 7-segment segment C |
-| `uo[3]` | `SEG_D` | 7-segment segment D |
-| `uo[4]` | `SEG_E` | 7-segment segment E |
-| `uo[5]` | `SEG_F` | 7-segment segment F |
-| `uo[6]` | `SEG_G` | 7-segment segment G |
 
 ---
 
