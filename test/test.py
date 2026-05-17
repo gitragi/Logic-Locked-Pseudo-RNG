@@ -7,104 +7,127 @@ from cocotb.triggers import ClockCycles
 
 
 async def pulse_sample(dut):
-    dut.uio_in.value = int(dut.uio_in.value) | (1 << 2)   # set sample bit
+    # SAMPLE is uio_in[7]
+    dut.uio_in.value = int(dut.uio_in.value) | (1 << 7)
     await ClockCycles(dut.clk, 1)
-    dut.uio_in.value = int(dut.uio_in.value) & ~(1 << 2)  # clear sample bit
+    dut.uio_in.value = int(dut.uio_in.value) & ~(1 << 7)
 
 
 @cocotb.test()
 async def test_project(dut):
-    dut._log.info("Start RNG test")
 
-    # Set the clock period to 10 us (100 KHz)
+    dut._log.info("Start")
+
+    # 100 KHz clock
     clock = Clock(dut.clk, 10, unit="us")
     cocotb.start_soon(clock.start())
 
+    # ------------------------------------------------------------
     # Reset
+    # ------------------------------------------------------------
     dut._log.info("Reset")
+
     dut.ena.value = 1
     dut.ui_in.value = 0
     dut.uio_in.value = 0
     dut.rst_n.value = 0
+
     await ClockCycles(dut.clk, 10)
+
     dut.rst_n.value = 1
-    await ClockCycles(dut.clk, 2)
 
     # ------------------------------------------------------------
-    # CASE 1: Correct key, max = 7 (3-bit range)
+    # CASE 1: Correct key
     # ------------------------------------------------------------
-    dut._log.info("CASE 1: correct key, max=7")
-    dut.ui_in.value = 0b00000111   # max = 7
-    dut.uio_in.value = 0b00000010  # key = 2'b10, sample = 0
+    dut._log.info("CASE 1: Correct key")
 
-    for i in range(6):
+    # max value = 20
+    dut.ui_in.value = 20
+
+    # key = 2'b10 on uio[6:5]
+    dut.uio_in.value = (2 << 5)
+
+    for i in range(8):
+
         await ClockCycles(dut.clk, 4 + i)
+
         await pulse_sample(dut)
+
         await ClockCycles(dut.clk, 1)
 
-        out_val = int(dut.uo_out.value)
-        dut._log.info(f"Correct key sample {i}: output = {out_val}")
+        generated = int(dut.uio_out.value) & 0x1F
 
-        # output should be within 0..7
-        assert 0 <= out_val <= 7, f"Output out of range with correct key: {out_val}"
+        dut._log.info(
+            f"Correct key sample {i}: "
+            f"lfsr={int(dut.lfsr.value)} "
+            f"sampled={int(dut.sampled.value)} "
+            f"generated={generated}"
+        )
 
-    # ------------------------------------------------------------
-    # CASE 2: Correct key, smaller max = 3
-    # ------------------------------------------------------------
-    dut._log.info("CASE 2: correct key, max=3")
-    dut.ui_in.value = 0b00000011   # max = 3
-    dut.uio_in.value = 0b00000010  # correct key
-
-    for i in range(6):
-        await ClockCycles(dut.clk, 3 + i)
-        await pulse_sample(dut)
-        await ClockCycles(dut.clk, 1)
-
-        out_val = int(dut.uo_out.value)
-        dut._log.info(f"Correct key max=3 sample {i}: output = {out_val}")
-
-        # output should be within 0..3
-        assert 0 <= out_val <= 3, f"Output out of range for max=3: {out_val}"
+        # output must be within range
+        assert 0 <= generated <= 20
 
     # ------------------------------------------------------------
-    # CASE 3: Wrong key, LFSR should drain toward zero
+    # CASE 2: Wrong key
     # ------------------------------------------------------------
-    dut._log.info("CASE 3: wrong key, poisoned behavior")
-    dut.ui_in.value = 0b00000111   # max = 7
-    dut.uio_in.value = 0b00000000  # wrong key, sample = 0
+    dut._log.info("CASE 2: Wrong key / drain to zero")
+
+    # wrong key
+    dut.uio_in.value = 0
 
     observed = []
 
-    for i in range(8):
+    for i in range(10):
+
         await ClockCycles(dut.clk, 2)
+
         await pulse_sample(dut)
+
         await ClockCycles(dut.clk, 1)
 
-        out_val = int(dut.uo_out.value)
-        observed.append(out_val)
-        dut._log.info(f"Wrong key sample {i}: output = {out_val}")
+        generated = int(dut.uio_out.value) & 0x1F
 
-    # Eventually the poisoned LFSR should collapse to zero
-    assert observed[-1] == 0, f"Expected poisoned output to drain to 0, got {observed[-1]}"
+        observed.append(generated)
+
+        dut._log.info(
+            f"Wrong key sample {i}: "
+            f"lfsr={int(dut.lfsr.value)} "
+            f"sampled={int(dut.sampled.value)} "
+            f"generated={generated}"
+        )
+
+    # eventually the poisoned LFSR should collapse to zero
+    assert observed[-1] == 0
 
     # ------------------------------------------------------------
-    # CASE 4: Recover after reset with correct key
+    # CASE 3: Recovery after reset
     # ------------------------------------------------------------
-    dut._log.info("CASE 4: reset and recover")
+    dut._log.info("CASE 3: Recovery after reset")
+
     dut.rst_n.value = 0
     await ClockCycles(dut.clk, 5)
     dut.rst_n.value = 1
 
-    dut.ui_in.value = 0b00000101   # max = 5
-    dut.uio_in.value = 0b00000010  # correct key
+    # correct key again
+    dut.uio_in.value = (2 << 5)
+
+    dut.ui_in.value = 9
 
     await ClockCycles(dut.clk, 6)
+
     await pulse_sample(dut)
+
     await ClockCycles(dut.clk, 1)
 
-    out_val = int(dut.uo_out.value)
-    dut._log.info(f"Recovered output = {out_val}")
+    generated = int(dut.uio_out.value) & 0x1F
 
-    assert 0 <= out_val <= 5, f"Recovered output out of range: {out_val}"
+    dut._log.info(
+        f"Recovered: "
+        f"lfsr={int(dut.lfsr.value)} "
+        f"sampled={int(dut.sampled.value)} "
+        f"generated={generated}"
+    )
 
-    dut._log.info("All tests passed")
+    assert 0 <= generated <= 9
+
+    dut._log.info("TEST PASSED")
