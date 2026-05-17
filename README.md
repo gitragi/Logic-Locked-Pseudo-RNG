@@ -1,9 +1,6 @@
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
 
 # Logic-Locked 5-Bit RNG with 7-Segment Display
-
-- [Read the documentation for project](docs/info.md)
-
 ## Project Overview
 
 This project implements a 5-bit pseudo-random number generator using a Linear Feedback Shift Register (LFSR). The design supports user-controlled sampling, configurable upper-bound for the generated number, and a simple logic-locking mechanism using a 2-bit key.
