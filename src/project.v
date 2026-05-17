@@ -56,7 +56,7 @@ always @(posedge clk or negedge rst_n) begin
 end
 
 assign generated_number = (max_value==0) ? 0 : (sampled % (max_value + 1));
-assign last_digit = generated_number % 4'd10;
+assign last_digit = (generated_number % 4'd10)[3:0];
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n)
