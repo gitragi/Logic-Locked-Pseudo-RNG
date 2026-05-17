@@ -16,15 +16,15 @@ module tt_um_gitragi_rng (
     input  wire       rst_n     // reset_n - low to reset
 );
 wire [4:0] max_value; // maximum value that can be generated (0-31)
-wire sample;
+wire sample; // samples random number when value is 'high'
 wire [1:0] key; // 2-bit key for logic locking
-reg [4:0] sampled;
-reg [4:0] lfsr;
-reg [6:0] disp_segment;
+reg [4:0] sampled; // stores the 5-bit sampled number
+reg [4:0] lfsr; // 5-bit LFSR
+reg [6:0] disp_segment; // for 7-segment display
 
-wire feedback;
-wire [4:0] generated_number;
-wire [3:0] last_digit;
+wire feedback; // feedback bit for LFSR
+wire [4:0] generated_number; // random number that gets outputted
+wire [3:0] last_digit; // the last/rightmost decimal digit of the generated numebr
 
 localparam [1:0] CORRECT_KEY = 2'b10;
 
@@ -32,32 +32,35 @@ assign max_value = ui_in[4:0];
 assign sample = uio_in[7];
 assign key = uio_in[6:5];
 
-assign feedback = lfsr[4] ^ lfsr[2];
+// LFSR logic
+assign feedback = lfsr[4] ^ lfsr[2]; // ideal taps for a 5-bit LFSR
    
 always @(posedge clk or negedge rst_n) begin
     if(!rst_n)
-        lfsr <= 5'b00001;
+        lfsr <= 5'b00001; // initializes LFSR to 1 (starting from 00000 would prevent proper LFSR function)
     else
         begin
         if(key==CORRECT_KEY)
-            lfsr <= {lfsr[3:0], feedback};
+            lfsr <= {lfsr[3:0], feedback}; // shift bits to the left and insert feedback bit
         else
-            lfsr <= {lfsr[3:0], 1'b0};
+            lfsr <= {lfsr[3:0], 1'b0}; // shift bits left and insert 0, causing drainage into 00000
         end
 end
 
+// Random number sampling and processing
 always @(posedge clk or negedge rst_n) begin
     if(!rst_n)
-        sampled <= 5'b00001;
+        sampled <= 5'b00000;
     else if(sample)
         begin
-        sampled <= lfsr;
+        sampled <= lfsr; // takes the value of the LFSR when user wants to sample
         end
 end
 
-assign generated_number = (max_value==0) ? 0 : (sampled % (max_value + 1));
+assign generated_number = (max_value==0) ? 0 : (sampled % (max_value + 1)); // adjusts the sampled number based on the max value entered
 assign last_digit = generated_number % 4'd10;
 
+// 7-segment display for the right-most decimal digit of the generated number
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n)
         disp_segment <= 7'b0000000;
