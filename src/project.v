@@ -15,78 +15,81 @@ module tt_um_gitragi_rng (
     input  wire       clk,      // clock
     input  wire       rst_n     // reset_n - low to reset
 );
+wire [4:0] max_value; // maximum value that can be generated (0-31)
+wire sample;
+wire [1:0] key; // 2-bit key for logic locking
+reg [4:0] sampled;
+reg [4:0] lfsr;
+reg [6:0] disp_segment;
 
-  // =========================
-  // Internal signals
-  // =========================
+wire feedback;
+wire [4:0] generated_number;
+wire [3:0] last_digit;
 
-  reg  [2:0] lfsr;
-  reg  [2:0] sampled;
+localparam [1:0] CORRECT_KEY = 2'b10;
 
-  wire [2:0] max_val;
-  wire [1:0] key;
-  wire       sample;
+assign max_value = ui_in[4:0];
+assign sample = uio_in[7];
+assign key = uio_in[6:5];
 
-  wire feedback;
-  wire [2:0] correct_out;
+assign feedback = lfsr[4] ^ lfsr[2];
+   
+always @(posedge clk or negedge rst_n) begin
+    if(!rst_n)
+        lfsr <= 5'b00001;
+    else
+        begin
+        if(key==CORRECT_KEY)
+            lfsr <= {lfsr[3:0], feedback};
+        else
+            lfsr <= {lfsr[3:0], 1'b0};
+        end
+end
 
-  localparam [1:0] CORRECT_KEY = 2'b10;
+always @(posedge clk or negedge rst_n) begin
+    if(!rst_n)
+        sampled <= 5'b00001;
+    else if(sample)
+        begin
+        sampled <= lfsr;
+        end
+end
 
-  assign max_val = ui_in[2:0];
-  assign key     = uio_in[1:0];
-  assign sample  = uio_in[2];
+assign generated_number = (max_value==0) ? 0 : (sampled % (max_value + 1));
+assign last_digit = generated_number % 10;
 
-  // =========================
-  // LFSR with logic locking
-  // =========================
-
-  assign feedback = lfsr[2] ^ lfsr[1];
-
-  always @(posedge clk or negedge rst_n) begin
+always @(posedge clk or negedge rst_n) begin
     if (!rst_n)
-      lfsr <= 3'b001;  // must not be zero
+        disp_segment <= 7'b0000000;
     else begin
-      if (key == CORRECT_KEY)
-        // Normal LFSR
-        lfsr <= {lfsr[1:0], feedback};
-      else
-        // Poisoned: drain to zero
-        lfsr <= {lfsr[1:0], 1'b0};
+        case (last_digit)
+            4'd0: disp_segment <= 7'b1111110;
+            4'd1: disp_segment <= 7'b0110000;
+            4'd2: disp_segment <= 7'b1101101;
+            4'd3: disp_segment <= 7'b1111001;
+            4'd4: disp_segment <= 7'b0110011;
+            4'd5: disp_segment <= 7'b1011011;
+            4'd6: disp_segment <= 7'b1011111;
+            4'd7: disp_segment <= 7'b1110000;
+            4'd8: disp_segment <= 7'b1111111;
+            4'd9: disp_segment <= 7'b1111011;
+            default: disp_segment <= 7'b0000000;
+        endcase
     end
-  end
+end
 
-  // =========================
-  // Sampling
-  // =========================
 
-  always @(posedge clk or negedge rst_n) begin
-    if (!rst_n)
-      sampled <= 3'b001;
-    else if (sample)
-      sampled <= lfsr;
-  end
-
-  // =========================
-  // Range limiting (modulo)
-  // =========================
-
-  assign correct_out = (max_val == 3'd0) ? 3'd0 : (sampled % (max_val + 3'd1));
-
-  // =========================
-  // Output
-  // =========================
-
-  assign uo_out[2:0] = correct_out;
-  assign uo_out[7:3] = 5'b00000;
-
-  // =========================
-  // Unused IOs
-  // =========================
-
-  assign uio_out = 8'b00000000;
-  assign uio_oe  = 8'b00000000;
+  // All output pins must be assigned. If not used, assign to 0.
+  assign uo_out[6:0] = disp_segment;
+  assign uo_out[7]   = 1'b0;
+  
+  assign uio_out[4:0] = generated_number;
+  assign uio_out[7:5] = 3'b000;
+  
+  assign uio_oe[4:0]  = 5'b11111;
+  assign uio_oe[7:5]  = 3'b000;
 
   // List all unused inputs to prevent warnings
-  wire _unused = &{ena, ui_in[7:3], uio_in[7:3], 1'b0};
+  wire _unused = &{ena, ui_in[7:5], 1'b0};
 
 endmodule
