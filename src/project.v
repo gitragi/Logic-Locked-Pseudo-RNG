@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024 Your Name
+ * Copyright (c) 2024 Ragib
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -24,7 +24,6 @@ reg [6:0] disp_segment;
 
 wire feedback;
 wire [4:0] generated_number;
-wire [4:0] mod10;
 wire [3:0] last_digit;
 
 localparam [1:0] CORRECT_KEY = 2'b10;
@@ -57,8 +56,7 @@ always @(posedge clk or negedge rst_n) begin
 end
 
 assign generated_number = (max_value==0) ? 0 : (sampled % (max_value + 1));
-assign mod10 = generated_number % 4'd10;
-assign last_digit = mod10[3:0];
+assign last_digit = generated_number % 4'd10;
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n)
