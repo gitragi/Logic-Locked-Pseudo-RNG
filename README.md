@@ -6,11 +6,11 @@
 
 ## Project Overview
 
-This project implements a 5-bit pseudo-random number generator using a Linear Feedback Shift Register (LFSR). The design supports user-controlled sampling, configurable bounded random number generation, and a simple logic-locking mechanism using a 2-bit key.
+This project implements a 5-bit pseudo-random number generator using a Linear Feedback Shift Register (LFSR). The design supports user-controlled sampling, configurable upper-bound for the generated number, and a simple logic-locking mechanism using a 2-bit key.
 
-The generated random number is displayed both:
-- as a 5-bit output value
-- and as a decimal digit on a 7-segment display
+The generated random number is:
+- a 5-bit output value
+- and the rightmost decimal digit is shown on a 7-segment display
 
 When the incorrect key is applied, the LFSR feedback path is poisoned and the internal state eventually drains to zero.
 
