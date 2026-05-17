@@ -90,6 +90,6 @@ end
   assign uio_oe[7:5]  = 3'b000;
 
   // List all unused inputs to prevent warnings
-  wire _unused = &{ena, ui_in[7:5], 1'b0};
+  wire _unused = &{ena, ui_in[7:5], uio_in[4:0], 1'b0};
 
 endmodule
