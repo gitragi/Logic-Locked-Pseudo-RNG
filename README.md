@@ -134,10 +134,11 @@ Then generated outputs remain within:
 0–20
 ```
 
-Example sequence:
+Example LFSR sequence:
 
 ```text
-7, 14, 2, 19, 5, ...
+00001 → 00010 → 00100 → 01001 → 10010 → 00101 → 01011 → ...
+1, 2, 4, 9, 18, 5, 11, ...
 ```
 
 ---
